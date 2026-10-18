@@ -115,6 +115,7 @@ export function ModuleWorkspace({
   financeDailyOnly = false,
   hideFinancials = false,
   canReviewEmployeeCash = false,
+  initialMarketingContentId,
 }: {
   slug: string;
   moduleTitle: string;
@@ -128,6 +129,7 @@ export function ModuleWorkspace({
   financeDailyOnly?: boolean;
   hideFinancials?: boolean;
   canReviewEmployeeCash?: boolean;
+  initialMarketingContentId?: string;
 }) {
   const capabilities = MODULE_CAPABILITIES[slug as ModuleSlug];
   const hasClientConcept = capabilities?.clients ?? false;
@@ -274,7 +276,7 @@ export function ModuleWorkspace({
           </div>
         ) : null}
 
-        {activeSection === "calendario" ? <MarketingCalendar hideFinancials={hideFinancials} /> : null}
+        {activeSection === "calendario" ? <MarketingCalendar hideFinancials={hideFinancials} initialContentId={initialMarketingContentId} /> : null}
 
         {activeSection === "rotas" ? (
           <RoutesSection

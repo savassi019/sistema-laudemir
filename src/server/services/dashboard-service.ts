@@ -63,6 +63,8 @@ async function buildRealReminders(organizationId: string): Promise<ReminderItem[
       dueAt: e.dueDate?.toISOString() ?? e.createdAt.toISOString(),
       owner: "Financeiro",
       status: "aberto",
+      module: e.module,
+      href: `/financeiro?entry=${encodeURIComponent(e.id)}#lancamentos`,
     });
   }
 
@@ -73,6 +75,8 @@ async function buildRealReminders(organizationId: string): Promise<ReminderItem[
       dueAt: e.dueDate?.toISOString() ?? e.createdAt.toISOString(),
       owner: "Financeiro",
       status: "aberto",
+      module: e.module,
+      href: `/financeiro?entry=${encodeURIComponent(e.id)}#lancamentos`,
     });
   }
 

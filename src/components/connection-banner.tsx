@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { WifiOff, ServerCrash, CheckCircle } from "lucide-react";
 
+import { publishConnectionStatus } from "@/lib/connection-status";
+
 type Status = "online" | "offline" | "server-down";
 
 const CHECK_INTERVAL_ONLINE  = 30_000; // 30s quando conectado
@@ -35,6 +37,7 @@ export function ConnectionBanner() {
     }
 
     function showStatus(next: Status) {
+      if (!disposed) publishConnectionStatus(next);
       if (disposed || currentStatus === next) return;
       const recovered = currentStatus !== "online" && next === "online";
       currentStatus = next;

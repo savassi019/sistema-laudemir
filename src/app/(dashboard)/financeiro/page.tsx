@@ -11,7 +11,7 @@ import { getDailyCloseSnapshot } from "@/server/services/daily-close-service";
 
 export const dynamic = "force-dynamic";
 
-export default async function FinancePage() {
+export default async function FinancePage({ searchParams }: { searchParams: Promise<{ entry?: string | string[]; module?: string | string[]; status?: string | string[] }> }) {
   const session = await requireSession("FINANCE");
 
   // Funcionario de campo nao ve valores em lugar nenhum. Nas telas de modulo
@@ -22,6 +22,10 @@ export default async function FinancePage() {
   }
 
   const dailyOnly = session.role === "ADMIN";
+  const query = await searchParams;
+  const initialEntryId = typeof query.entry === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(query.entry) ? query.entry : undefined;
+  const initialModule = typeof query.module === "string" && /^[A-Z_]{1,40}$/.test(query.module) ? query.module : undefined;
+  const initialStatus = query.status === "atrasado" ? "atrasado" : "todos";
   const [finance, dailyClose] = await Promise.all([
     getFinanceOverview(session),
     session.role === "OWNER" ? getDailyCloseSnapshot(session) : Promise.resolve(null),
@@ -79,7 +83,9 @@ export default async function FinancePage() {
           </div>
         }
       >
-        <FinanceEntries entries={finance.entries} />
+        <div id="lancamentos" className="scroll-mt-24">
+          <FinanceEntries key={`${initialEntryId ?? ""}:${initialModule ?? ""}:${initialStatus}`} entries={finance.entries} initialEntryId={initialEntryId} initialModule={initialModule} initialStatus={initialStatus} />
+        </div>
       </SectionCard>
     </div>
   );

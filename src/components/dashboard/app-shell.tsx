@@ -83,18 +83,19 @@ export function AppShell({
         )}
       >
         {/* Top header */}
-        <header className="sticky top-2 z-30 mx-3 mt-2 rounded-2xl border border-[rgba(245,241,232,0.11)] bg-[#101512]/90 p-2 shadow-[0_18px_46px_rgba(0,0,0,0.28)] backdrop-blur lg:mx-3 lg:mt-3">
+        <header className="sticky top-2 z-30 mx-3 mt-2 rounded-2xl border border-white/10 bg-[#101512]/95 p-2 backdrop-blur lg:mt-3">
           <div className="flex items-center justify-between gap-3">
             {/* Logo (mobile only — desktop has it in sidebar) + Brand */}
-            <Link href="/" className="flex min-w-0 items-center gap-3">
+            <Link href="/" className="flex min-h-11 min-w-0 flex-1 items-center gap-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/infinity-emblema.png" alt="Infinity" className="h-7 w-auto shrink-0 object-contain lg:hidden" />
               <HeaderBrand />
             </Link>
 
             {/* Mobile only: user info + logout */}
-            <div className="flex items-center gap-2 lg:hidden">
-              <div className="hidden text-right sm:block">
+            <div className="flex shrink-0 items-center gap-1.5">
+              <PendingSyncBanner key={`${session.organizationId}:${session.userId}`} scope={`${session.organizationId}:${session.userId}`} />
+              <div className="hidden text-right sm:block lg:hidden">
                 <p className="text-xs text-white">{session.name}</p>
                 <p className="text-[11px] text-[#9a958b]">
                   {session.role === "OWNER"
@@ -104,10 +105,10 @@ export function AppShell({
                       : "Funcionário"}
                 </p>
               </div>
-              <form action="/api/auth/logout" method="post">
+              <form action="/api/auth/logout" method="post" className="lg:hidden">
                 <button
                   type="submit"
-                  className="inline-flex items-center justify-center rounded-xl border border-[rgba(245,241,232,0.12)] bg-white/[0.035] px-3 py-2 text-xs font-medium text-white hover:bg-white/[0.06]"
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.035] px-2.5 text-xs font-medium text-white active:bg-white/[0.06]"
                 >
                   Sair
                 </button>
@@ -121,7 +122,6 @@ export function AppShell({
         </main>
 
         <MobileNav role={session.role} />
-        <PendingSyncBanner scope={`${session.organizationId}:${session.userId}`} />
       </div>
     </div>
   );

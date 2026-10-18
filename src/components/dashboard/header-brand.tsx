@@ -11,7 +11,7 @@ export function HeaderBrand() {
 
   if (moduleItem) {
     return (
-      <div className="leading-tight">
+      <div className="min-w-0 leading-tight">
         <div className="flex items-center gap-1.5">
           <p className="truncate text-sm font-semibold text-white">{moduleItem.title}</p>
           <span className="shrink-0 rounded-full border border-[rgba(245,241,232,0.16)] bg-white/[0.05] px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-[#c9c2b4]">
@@ -26,11 +26,8 @@ export function HeaderBrand() {
   }
 
   return (
-    <div className="leading-tight">
-      <p className="hidden text-[11px] uppercase tracking-[0.28em] text-[#d1a04f]/75 sm:block">
-        Infinity ERP
-      </p>
-      <p className="text-sm font-semibold text-white">Infinity ERP</p>
+    <div className="min-w-0 leading-tight">
+      <p className="truncate text-sm font-semibold text-white">{({ "/dashboard": "Visão geral", "/painel": "Painel do dono", "/modulos": "Módulos", "/clientes": "Clientes", "/financeiro": "Financeiro", "/relatorio": "Relatório de visitas", "/equipe": "Equipe", "/agenda": "Agenda" } as Record<string, string>)[pathname] ?? "Infinity ERP"}</p>
     </div>
   );
 }

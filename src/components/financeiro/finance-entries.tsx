@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatCurrency, formatShortDate } from "@/lib/format";
+import { MODULE_LABEL, PAYMENT_METHOD_LABEL, rotuloDeStatus } from "@/lib/status-labels";
 import type { FinanceEntryListItem } from "@/types/app";
 
 type Status = FinanceEntryListItem["status"] | "todos";
@@ -45,14 +46,19 @@ function getPeriodRange(period: Period): { start?: number; end?: number } {
   return {};
 }
 
-export function FinanceEntries({ entries }: { entries: FinanceEntryListItem[] }) {
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<Status>("todos");
+export function FinanceEntries({ entries, initialEntryId, initialModule, initialStatus = "todos" }: { entries: FinanceEntryListItem[]; initialEntryId?: string; initialModule?: string; initialStatus?: Status }) {
+  const [focusedEntryId, setFocusedEntryId] = useState(initialEntryId);
+  const [moduleFilter, setModuleFilter] = useState(initialModule);
+  const [expandedId, setExpandedId] = useState<string | null>(initialEntryId ?? null);
+  const [statusFilter, setStatusFilter] = useState<Status>(initialStatus);
   const [periodFilter, setPeriodFilter] = useState<Period>("todos");
   const [searchQuery, setSearchQuery] = useState("");
 
   const filtered = useMemo(() => {
     let result = entries;
+    // Targets only filter the rows already authorized by the server.
+    if (focusedEntryId) result = result.filter((entry) => entry.id === focusedEntryId);
+    if (moduleFilter) result = result.filter((entry) => entry.module === moduleFilter);
     if (statusFilter !== "todos") {
       result = result.filter((e) => e.status === statusFilter);
     }
@@ -72,11 +78,11 @@ export function FinanceEntries({ entries }: { entries: FinanceEntryListItem[] })
           e.description.toLowerCase().includes(q) ||
           (e.customer ?? "").toLowerCase().includes(q) ||
           e.reference.toLowerCase().includes(q) ||
-          e.module.toLowerCase().includes(q),
+          rotuloDeStatus(e.module, MODULE_LABEL).toLowerCase().includes(q),
       );
     }
     return result;
-  }, [entries, statusFilter, periodFilter, searchQuery]);
+  }, [entries, focusedEntryId, moduleFilter, statusFilter, periodFilter, searchQuery]);
 
   function toggle(id: string) {
     setExpandedId((current) => (current === id ? null : id));
@@ -87,14 +93,14 @@ export function FinanceEntries({ entries }: { entries: FinanceEntryListItem[] })
     const rows = filtered.map((e) => [
       e.reference,
       e.description,
-      e.module,
+      rotuloDeStatus(e.module, MODULE_LABEL),
       e.customer ?? "",
       e.status,
       String(e.amount),
       String(e.paid),
       String(e.remaining),
       e.dueDate.slice(0, 10),
-      e.method,
+      rotuloDeStatus(e.method, PAYMENT_METHOD_LABEL),
     ]);
 
     const csv = [header, ...rows]
@@ -112,6 +118,10 @@ export function FinanceEntries({ entries }: { entries: FinanceEntryListItem[] })
 
   return (
     <div className="space-y-4">
+      {focusedEntryId || moduleFilter ? <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-300/20 bg-sky-300/5 px-3 py-2 text-xs text-sky-200">
+        <span>{focusedEntryId ? "Lançamento selecionado pelo alerta" : `Cobranças de ${rotuloDeStatus(moduleFilter!, MODULE_LABEL)}`}</span>
+        <button type="button" onClick={() => { setFocusedEntryId(undefined); setModuleFilter(undefined); setStatusFilter("todos"); setPeriodFilter("todos"); setSearchQuery(""); }} className="min-h-11 px-2 font-semibold active:text-white">Ver todos os lançamentos</button>
+      </div> : null}
       {/* Filters */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -227,7 +237,7 @@ export function FinanceEntries({ entries }: { entries: FinanceEntryListItem[] })
                   {entry.description}
                 </h3>
                 <p className="text-sm text-slate-400">
-                  {entry.module}
+                  {rotuloDeStatus(entry.module, MODULE_LABEL)}
                   {entry.customer ? ` - ${entry.customer}` : ""}
                 </p>
               </div>
@@ -253,7 +263,7 @@ export function FinanceEntries({ entries }: { entries: FinanceEntryListItem[] })
               </div>
               <div className="flex items-center justify-between gap-3">
                 <span className="text-slate-500">Pagamento</span>
-                <span>{entry.method}</span>
+                <span>{rotuloDeStatus(entry.method, PAYMENT_METHOD_LABEL)}</span>
               </div>
             </div>
           </article>
@@ -278,7 +288,7 @@ export function FinanceEntries({ entries }: { entries: FinanceEntryListItem[] })
                   </div>
                   <h3 className="text-base font-semibold text-white">{entry.description}</h3>
                   <p className="text-sm text-slate-400">
-                    {entry.module}
+                    {rotuloDeStatus(entry.module, MODULE_LABEL)}
                     {entry.customer ? ` - ${entry.customer}` : ""}
                   </p>
                 </div>
@@ -304,7 +314,7 @@ export function FinanceEntries({ entries }: { entries: FinanceEntryListItem[] })
                     {formatShortDate(entry.dueDate)}
                   </p>
                   <p>
-                    <span className="text-slate-500">Pagamento:</span> {entry.method}
+                    <span className="text-slate-500">Pagamento:</span> {rotuloDeStatus(entry.method, PAYMENT_METHOD_LABEL)}
                   </p>
                 </div>
 
@@ -326,8 +336,8 @@ export function FinanceEntries({ entries }: { entries: FinanceEntryListItem[] })
                 <div className="border-t border-white/8 bg-white/[0.02] px-5 py-4">
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <DetailRow label="Referência" value={entry.reference} />
-                    <DetailRow label="Módulo" value={entry.module} />
-                    <DetailRow label="Método" value={entry.method} />
+                    <DetailRow label="Módulo" value={rotuloDeStatus(entry.module, MODULE_LABEL)} />
+                    <DetailRow label="Método" value={rotuloDeStatus(entry.method, PAYMENT_METHOD_LABEL)} />
                     <DetailRow label="Vencimento" value={formatShortDate(entry.dueDate)} />
                     <DetailRow label="Valor total" value={formatCurrency(entry.amount)} />
                     <DetailRow label="Pago" value={formatCurrency(entry.paid)} />

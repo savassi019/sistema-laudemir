@@ -18,7 +18,7 @@ export default defineConfig({
     },
     {
       name: "mobile-webkit",
-      testMatch: /mobile-critical\.spec\.ts/,
+      testMatch: /(?:mobile-critical|dashboard-overview)\.spec\.ts/,
       use: { ...devices["iPhone 13"] },
     },
   ],

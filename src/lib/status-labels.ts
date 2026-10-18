@@ -7,12 +7,16 @@
  * toda vez que o problema reaparece.
  */
 
-/**
- * PersonType: o formulario do Marketing usa PF/PJ; ao salvar isso vira
- * INDIVIDUAL/COMPANY (vocabulario do Client generico) e e isso que volta
- * do banco nas telas de historico/relatorio. Cobre os dois lados para
- * funcionar em qualquer um dos dois pontos de leitura.
- */
+/** SystemModule: nomes usados no financeiro e nos alertas. */
+export const MODULE_LABEL: Record<string, string> = {
+  CORE: "Sistema", DASHBOARD: "Visão geral", CLIENTS: "Clientes", FINANCE: "Financeiro",
+  REPORTS: "Relatórios", SETTINGS: "Configurações", CARRETA_KIDS: "Carreta Kids",
+  RENTAL: "Locação", PLUSH: "Máquinas de Pelúcia (GRUA)", BILLIARD: "Bilhar / Pebolim",
+  BRASIL_BETS: "Plataforma online", MACHINE: "Crédito financeiro", CONDOMINIUM_MARKET: "Mercado autônomo",
+  MARKETING: "Marketing", PERSONAL_FINANCE: "Finanças pessoais", BX: "BX", SLOT_H: "H", GENERAL: "Geral",
+};
+
+/** PersonType: cobre os valores PF/PJ do formulário e os enums do banco. */
 export const PERSON_TYPE_LABEL: Record<string, string> = {
   PF: "Pessoa física",
   PJ: "Pessoa jurídica",

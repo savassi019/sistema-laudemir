@@ -69,7 +69,7 @@ function chaveDia(d: Date) {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
 
-export function MarketingCalendar({ hideFinancials = false }: { hideFinancials?: boolean } = {}) {
+export function MarketingCalendar({ hideFinancials = false, initialContentId }: { hideFinancials?: boolean; initialContentId?: string } = {}) {
   const [clientes, setClientes] = useState<MarketingClientDetail[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState<string | null>(null);
@@ -98,7 +98,19 @@ export function MarketingCalendar({ hideFinancials = false }: { hideFinancials?:
     let active = true;
     void getMarketingClientsAction()
       .then((items) => {
-        if (active) setClientes(items);
+        if (!active) return;
+        setClientes(items);
+        // Resolve the target only inside the already-authorized client list.
+        const cliente = initialContentId ? items.find((item) => item.contents.some((content) => content.id === initialContentId)) : undefined;
+        const content = cliente?.contents.find((item) => item.id === initialContentId);
+        if (content && cliente) {
+          const date = new Date(content.contentDate);
+          if (!Number.isNaN(date.getTime())) {
+            setMes(new Date(date.getFullYear(), date.getMonth(), 1));
+            setDiaSel(chaveDia(date));
+            setClienteFiltro(cliente.id);
+          }
+        }
       })
       .catch(() => {
         if (active) setClientes([]);
@@ -109,7 +121,13 @@ export function MarketingCalendar({ hideFinancials = false }: { hideFinancials?:
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialContentId]);
+
+  useEffect(() => {
+    if (!carregando && initialContentId) {
+      document.getElementById(`marketing-content-${initialContentId}`)?.scrollIntoView({ block: "center" });
+    }
+  }, [carregando, initialContentId]);
 
   // Agrupa tudo por dia uma vez só; o calendário só consulta o mapa.
   const porDia = useMemo(() => {
@@ -458,7 +476,8 @@ export function MarketingCalendar({ hideFinancials = false }: { hideFinancials?:
             ) : (
             <div
               key={t.id}
-              className="flex items-center gap-2.5 rounded-2xl border border-[rgba(245,241,232,0.08)] bg-[#0b0f0e]/35 px-3 py-2.5"
+              id={`marketing-content-${t.id}`}
+              className={cn("flex scroll-mt-24 items-center gap-2.5 rounded-2xl border bg-[#0b0f0e]/35 px-3 py-2.5", initialContentId === t.id ? "border-sky-300/50 ring-1 ring-sky-300/20" : "border-[rgba(245,241,232,0.08)]")}
             >
               {t.fileId ? (
                 /* Ver o criativo e o ponto: sem isso e so uma lista de tarefas */

@@ -25,13 +25,17 @@ function isRecordSlug(slug: string): slug is ModuleSlug {
 
 export default async function ModuleDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ content?: string | string[] }>;
 }) {
   // O modulo se autoriza pela propria permissao abaixo. Exigir DASHBOARD
   // aqui quebrava justamente os logins com acesso avulso.
   const session = await requireSession();
   const { slug } = await params;
+  const query = await searchParams;
+  const initialMarketingContentId = slug === "marketing" && typeof query.content === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(query.content) ? query.content : undefined;
   const item = getModuleBySlug(slug);
 
   if (!item) {
@@ -71,7 +75,9 @@ export default async function ModuleDetailPage({
       </Link>
 
       <ModuleWorkspace
+        key={`${item.slug}:${initialMarketingContentId ?? ""}`}
         slug={item.slug}
+        initialMarketingContentId={initialMarketingContentId}
         moduleTitle={item.title}
         summary={scopeSummary}
         clients={visitTargets}

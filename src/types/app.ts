@@ -47,6 +47,8 @@ export type ReminderItem = {
   dueAt: string;
   owner: string;
   status: "aberto" | "feito";
+  module?: string;
+  href?: string;
 };
 
 export type SpotlightItem = {
