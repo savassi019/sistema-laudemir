@@ -330,7 +330,7 @@ export function ModuleWorkspace({
                         type="button"
                         onClick={() => setRotaVisita(null)}
                         className={cn(
-                          "shrink-0 rounded-full border px-3 py-1.5 text-xs transition",
+                          "inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-xs transition",
                           rotaVisita === null
                             ? "border-[#a78bfa]/40 bg-[#a78bfa]/15 text-[#c4b5fd]"
                             : "border-white/10 bg-white/[0.03] text-[#c9c2b4]",
@@ -344,7 +344,7 @@ export function ModuleWorkspace({
                           type="button"
                           onClick={() => setRotaVisita(n)}
                           className={cn(
-                            "shrink-0 rounded-full border px-3 py-1.5 text-xs transition",
+                            "inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-xs transition",
                             rotaVisita === n
                               ? "border-[#a78bfa]/40 bg-[#a78bfa]/15 text-[#c4b5fd]"
                               : "border-white/10 bg-white/[0.03] text-[#c9c2b4]",
@@ -703,7 +703,7 @@ function ClientesSection({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar por nome ou código..."
-            className="w-full rounded-xl border border-[rgba(245,241,232,0.1)] bg-white/[0.04] py-2.5 pl-9 pr-4 text-sm text-white outline-none placeholder:text-[#5a544c] focus:border-[#d1a04f]/40 focus:ring-1 focus:ring-[#d1a04f]/20"
+            className="min-h-11 w-full rounded-xl border border-[rgba(245,241,232,0.1)] bg-white/[0.04] py-2.5 pl-9 pr-4 text-base text-white outline-none placeholder:text-[#5a544c] focus:border-[#d1a04f]/40 focus:ring-1 focus:ring-[#d1a04f]/20"
           />
         </div>
       ) : null}

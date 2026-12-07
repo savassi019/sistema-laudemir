@@ -26,20 +26,20 @@ export function MetricCard({ metric }: { metric: DashboardMetric }) {
   return (
     <article
       className={cn(
-        "rounded-2xl border p-4 transition-transform duration-200 hover:-translate-y-0.5 md:p-5",
+        "rounded-2xl border p-4 min-w-0 transition-transform duration-200 md:p-5 md:hover:-translate-y-0.5",
         toneStyles[metric.tone],
       )}
     >
-      <div className="mb-3 flex items-start justify-between gap-3 md:mb-5 md:gap-4">
-        <div className="space-y-1">
-          <p className="text-xs font-medium text-white/70 md:text-sm">{metric.label}</p>
-          <h3 className="text-2xl font-semibold tracking-tight text-white md:text-3xl">
-            {metric.value}
-          </h3>
+      <div className="mb-3 md:mb-5">
+        <div className="flex items-start justify-between gap-2">
+          <p className="min-w-0 text-xs font-medium text-white/70 md:text-sm">{metric.label}</p>
+          <span className="shrink-0 rounded-lg border border-white/10 bg-black/20 p-1.5 text-white/70 md:rounded-xl md:p-2">
+            <Icon className="size-3.5 md:size-4" />
+          </span>
         </div>
-        <span className="rounded-xl border border-white/10 bg-black/20 p-2 text-white/70">
-          <Icon className="size-4" />
-        </span>
+        <h3 className="mt-1 break-words text-xl font-semibold tracking-tight text-white sm:text-2xl md:text-3xl">
+          {metric.value}
+        </h3>
       </div>
       <p className="hidden text-sm leading-6 text-white/65 sm:block">{metric.helper}</p>
     </article>

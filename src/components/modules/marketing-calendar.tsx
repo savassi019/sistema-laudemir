@@ -567,7 +567,7 @@ export function MarketingCalendar({ hideFinancials = false, initialContentId }: 
         {/* Marcar reunião/tarefa no proprio dia que esta aberto */}
         {clientes.length === 0 ? (
           <p className="px-1 pt-1 text-[11px] text-[#5a544c]">
-            Cadastre um cliente na aba Operação para marcar compromissos.
+            Cadastre um cliente na aba Clientes e funil para marcar compromissos.
           </p>
         ) : novoAberto ? (
           <NovoCompromisso

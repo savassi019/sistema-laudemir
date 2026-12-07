@@ -954,7 +954,7 @@ export async function getFinanceOverview(session: SessionData): Promise<FinanceO
         paid: Number(entry.paidAmount),
         remaining: Number(entry.remainingAmount),
         dueDate: entry.dueDate?.toISOString() ?? entry.createdAt.toISOString(),
-        method: entry.paymentMethod ?? "Nao informado",
+        method: entry.paymentMethod ?? "Não informado",
         customer: entry.client?.name,
       })),
     };

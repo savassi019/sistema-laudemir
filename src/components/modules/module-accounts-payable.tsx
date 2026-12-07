@@ -155,7 +155,7 @@ export function ModuleAccountsPayable({
           <button
             type="button"
             onClick={() => setFormOpen((c) => !c)}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#d1a04f] px-3 py-2 text-xs font-semibold text-[#0d0a05] shadow-[0_4px_14px_rgba(209,160,79,0.28)] transition hover:bg-[#daa855]"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[#d1a04f] px-4 py-2 text-sm font-semibold text-[#0d0a05] shadow-[0_4px_14px_rgba(209,160,79,0.28)] transition active:bg-[#daa855]"
           >
             {formOpen ? <X className="size-3.5" /> : <Plus className="size-3.5" />}
             {formOpen ? "Cancelar" : "Novo"}

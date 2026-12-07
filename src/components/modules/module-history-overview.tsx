@@ -89,13 +89,13 @@ export function ModuleHistoryOverview({
             type="date"
             value={fromDate}
             onChange={(e) => setFromDate(e.target.value)}
-            className="flex-1 rounded-xl border border-[rgba(245,241,232,0.1)] bg-white/[0.04] px-3 py-2 text-sm text-white outline-none focus:border-[#d1a04f]/40 [color-scheme:dark]"
+            className="min-h-11 min-w-0 flex-1 rounded-xl border border-[rgba(245,241,232,0.1)] bg-white/[0.04] px-3 py-2 text-base text-white outline-none focus:border-[#d1a04f]/40 [color-scheme:dark]"
           />
           <input
             type="date"
             value={toDate}
             onChange={(e) => setToDate(e.target.value)}
-            className="flex-1 rounded-xl border border-[rgba(245,241,232,0.1)] bg-white/[0.04] px-3 py-2 text-sm text-white outline-none focus:border-[#d1a04f]/40 [color-scheme:dark]"
+            className="min-h-11 min-w-0 flex-1 rounded-xl border border-[rgba(245,241,232,0.1)] bg-white/[0.04] px-3 py-2 text-base text-white outline-none focus:border-[#d1a04f]/40 [color-scheme:dark]"
           />
         </div>
         <div className="mt-2 flex gap-2">
@@ -103,7 +103,7 @@ export function ModuleHistoryOverview({
             type="button"
             onClick={handleDateSearch}
             disabled={flatLoading}
-            className="flex-1 rounded-xl bg-[#d1a04f] py-2 text-xs font-semibold text-[#0d0a05] transition hover:bg-[#daa855] disabled:opacity-50"
+            className="min-h-11 flex-1 rounded-xl bg-[#d1a04f] py-2 text-sm font-semibold text-[#0d0a05] transition active:bg-[#daa855] disabled:opacity-50"
           >
             {flatLoading ? "Buscando…" : "Buscar"}
           </button>
@@ -111,7 +111,7 @@ export function ModuleHistoryOverview({
             <button
               type="button"
               onClick={clearDates}
-              className="rounded-xl border border-[rgba(245,241,232,0.1)] bg-white/[0.04] px-3 py-2 text-xs text-[#9a958b] transition hover:text-white"
+              className="min-h-11 rounded-xl border border-[rgba(245,241,232,0.1)] bg-white/[0.04] px-4 py-2 text-sm text-[#9a958b] transition active:text-white"
             >
               Limpar
             </button>
@@ -144,7 +144,7 @@ export function ModuleHistoryOverview({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar cliente..."
-                className="w-full rounded-xl border border-[rgba(245,241,232,0.1)] bg-white/[0.04] py-2.5 pl-9 pr-4 text-sm text-white outline-none placeholder:text-[#5a544c] focus:border-[#d1a04f]/40 focus:ring-1 focus:ring-[#d1a04f]/20"
+                className="min-h-11 w-full rounded-xl border border-[rgba(245,241,232,0.1)] bg-white/[0.04] py-2.5 pl-9 pr-4 text-base text-white outline-none placeholder:text-[#5a544c] focus:border-[#d1a04f]/40 focus:ring-1 focus:ring-[#d1a04f]/20"
               />
             </div>
           ) : null}

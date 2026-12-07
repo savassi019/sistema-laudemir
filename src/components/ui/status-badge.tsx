@@ -13,15 +13,26 @@ const toneMap = {
 
 type StatusKey = keyof typeof toneMap;
 
+const labelMap: Record<StatusKey, string> = {
+  ativo: "Ativo",
+  inativo: "Inativo",
+  inadimplente: "Inadimplente",
+  excecao: "Exceção",
+  pago: "Pago",
+  parcial: "Parcial",
+  pendente: "Pendente",
+  atrasado: "Atrasado",
+};
+
 export function StatusBadge({ label }: { label: StatusKey }) {
   return (
     <span
       className={cn(
-        "inline-flex rounded-full border px-2.5 py-1 text-xs font-medium capitalize",
+        "inline-flex rounded-full border px-2.5 py-1 text-xs font-medium",
         toneMap[label],
       )}
     >
-      {label.replace("_", " ")}
+      {labelMap[label] ?? label}
     </span>
   );
 }

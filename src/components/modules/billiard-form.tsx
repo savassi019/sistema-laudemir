@@ -744,7 +744,7 @@ export function BilliardForm({
                       type="button"
                       onClick={() => setRotaSelecionada(null)}
                       className={cn(
-                        "shrink-0 rounded-full border px-3 py-1.5 text-xs transition",
+                        "inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-xs transition",
                         rotaSelecionada === null
                           ? "border-[#d1a04f]/40 bg-[#d1a04f]/15 text-[#f3dfae]"
                           : "border-white/10 bg-white/[0.03] text-[#c9c2b4]",
@@ -758,7 +758,7 @@ export function BilliardForm({
                         type="button"
                         onClick={() => setRotaSelecionada(r.numero)}
                         className={cn(
-                          "shrink-0 rounded-full border px-3 py-1.5 text-xs transition",
+                          "inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 text-xs transition",
                           rotaSelecionada === r.numero
                             ? "border-[#d1a04f]/40 bg-[#d1a04f]/15 text-[#f3dfae]"
                             : "border-white/10 bg-white/[0.03] text-[#c9c2b4]",
