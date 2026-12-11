@@ -31,6 +31,10 @@ export type BilliardPointItem = {
   routeNumber: number | null;
   partialRoute: string | null;
   accumulatedChips: number;
+  /** Ultima leitura do relogio da mesa (null = ainda nao informada). */
+  lastCounterReading: string | null;
+  /** Percentual do dono do ponto usado no ultimo fechamento (null = nunca salvo). */
+  clientPercentage: number | null;
   clothChangeAlertAt: number;
   roofOpenDebt: number;
   roofFixedInstallment: number;
@@ -167,6 +171,8 @@ export async function listBilliardPoints(
       routeNumber: point.routeNumber,
       partialRoute: point.partialRoute,
       accumulatedChips: point.accumulatedChips,
+      lastCounterReading: point.lastCounterReading,
+      clientPercentage: point.clientPercentage == null ? null : Number(point.clientPercentage),
       clothChangeAlertAt: point.clothChangeAlertAt,
       roofOpenDebt: session.role === "STAFF" ? 0 : roofOpenDebt,
       roofFixedInstallment: Number(point.roofFixedInstallment ?? 0),
@@ -284,6 +290,8 @@ export async function getBilliardPoint(
     routeNumber: point.routeNumber,
     partialRoute: point.partialRoute,
     accumulatedChips: point.accumulatedChips,
+    lastCounterReading: point.lastCounterReading,
+    clientPercentage: point.clientPercentage == null ? null : Number(point.clientPercentage),
     clothChangeAlertAt: point.clothChangeAlertAt,
     roofOpenDebt: session.role === "STAFF" ? 0 : roofOpenDebt,
     roofFixedInstallment: Number(point.roofFixedInstallment ?? 0),
@@ -360,6 +368,9 @@ export type BilliardPointHistoryEntry =
       id: string;
       date: string;
       quantityOfChips: number;
+      previousReading: string | null;
+      currentReading: string | null;
+      clothChanged: boolean;
       grossAmount: number;
       percentage: number;
       discountAmount: number;
@@ -463,6 +474,9 @@ export async function listBilliardPointHistory(
       id: c.id,
       date: c.collectionDate.toISOString(),
       quantityOfChips: c.quantityOfChips,
+      previousReading: c.previousReading,
+      currentReading: c.currentReading,
+      clothChanged: c.clothChanged,
       grossAmount: showFinancials ? grossAmount : 0,
       percentage: showFinancials ? percentage : 0,
       discountAmount: showFinancials ? discountAmount : 0,

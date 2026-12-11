@@ -942,6 +942,8 @@ model BilliardPoint {
   routeNumber          Int?
   partialRoute         String?
   accumulatedChips     Int                   @default(0)
+  lastCounterReading   String?
+  clientPercentage     Decimal?              @db.Decimal(5, 2)
   clothChangeAlertAt   Int                   @default(1500)
   createdById          String?
   createdAt            DateTime              @default(now())
@@ -961,6 +963,9 @@ model BilliardCollection {
   billiardPoint       BilliardPoint   @relation(fields: [billiardPointId], references: [id], onDelete: Cascade)
   collectionDate      DateTime
   quantityOfChips     Int
+  previousReading     String?
+  currentReading      String?
+  clothChanged        Boolean         @default(false)
   grossAmount         Decimal         @db.Decimal(14, 2)
   percentage          Decimal?        @db.Decimal(5, 2)
   discountAmount      Decimal?        @db.Decimal(14, 2)
