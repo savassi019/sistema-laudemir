@@ -15,6 +15,7 @@ import { formatCurrency, formatMachineCounter, formatShortDate } from "@/lib/for
 import {
   calculateBilliardFinancials,
   calculateBilliardRoofBalance,
+  calculateCounterReadingDifference,
   calculateBxFinancials,
   calculateCarretaFinancials,
   calculatePlushFinancials,
@@ -182,11 +183,19 @@ const createBilliardSchema = z.object({
   chipValue: z.number(),
   collectionDate: z.string().optional(),
   fortnight: z.string().optional(),
-  quantityOfChips: z.number(),
-  accumulatedChips: z.number().optional(),
-  // Aceito apenas para compatibilidade com formulários antigos/offline.
-  // Fechamentos novos de bilhar são cobrados integralmente por ficha.
-  percentage: z.number().optional(),
+  quantityOfChips: z.number().int().min(0),
+  // Leitura do relógio da mesa. Quando as duas vêm, o servidor recalcula as
+  // fichas da visita (atual - anterior) em vez de confiar no formulário.
+  // Texto para preservar zeros a esquerda (ex.: 04736).
+  previousReading: z.string().trim().regex(/^\d{1,9}$/, "Leitura inválida.").nullish(),
+  currentReading: z.string().trim().regex(/^\d{1,9}$/, "Leitura inválida.").nullish(),
+  // Fichas já jogadas no pano atual (editável para mesas já em andamento).
+  accumulatedChips: z.number().int().min(0).optional(),
+  // Pano trocado nesta visita: o contador do pano volta a zero.
+  clothChanged: z.boolean().optional(),
+  // Percentual do dono do ponto sobre o total das fichas. Ausente = 0
+  // (formulários antigos/offline, que cobravam integralmente por ficha).
+  percentage: z.number().min(0).max(100).optional(),
   discountAmount: z.number().optional(),
   discountReason: z.string().optional(),
   // roofDebt continua aceito para sincronizar formulários antigos que
@@ -1595,9 +1604,32 @@ async function saveWithPrisma(
       };
     }
     case "bilhar-pebolim": {
-      const data = createBilliardSchema.parse(payload);
+      const parsedBilliard = createBilliardSchema.parse(payload);
+      const hasReadings =
+        parsedBilliard.previousReading != null && parsedBilliard.currentReading != null;
+      const readingDifference = hasReadings
+        ? calculateCounterReadingDifference(
+            parsedBilliard.previousReading as string,
+            parsedBilliard.currentReading as string,
+          )
+        : null;
+      if (readingDifference && !readingDifference.ok) {
+        throw new Error(readingDifference.error);
+      }
+      const data = {
+        ...parsedBilliard,
+        quantityOfChips:
+          readingDifference && readingDifference.ok
+            ? readingDifference.chips
+            : parsedBilliard.quantityOfChips,
+      };
+      const billiardPercentage = data.percentage ?? 0;
       const pointCode = buildBilliardPointCode(data);
-      const accumulatedChips = (data.accumulatedChips ?? 0) + data.quantityOfChips;
+      // Pano trocado nesta visita: as fichas desta visita ficaram no pano
+      // antigo, entao o contador do pano novo comeca do zero.
+      const accumulatedChips = data.clothChanged
+        ? 0
+        : (data.accumulatedChips ?? 0) + data.quantityOfChips;
       const existingPoint = await prisma.billiardPoint.findUnique({
         where: {
           organizationId_code: {
@@ -1687,6 +1719,8 @@ async function saveWithPrisma(
             routeNumber: data.routeNumber,
             partialRoute: data.partialRoute,
             accumulatedChips,
+            ...(hasReadings ? { lastCounterReading: data.currentReading } : {}),
+            ...(data.percentage !== undefined ? { clientPercentage: data.percentage } : {}),
           },
           update: {
             name: data.pointName,
@@ -1706,6 +1740,8 @@ async function saveWithPrisma(
             routeNumber: data.routeNumber,
             partialRoute: data.partialRoute,
             accumulatedChips,
+            ...(hasReadings ? { lastCounterReading: data.currentReading } : {}),
+            ...(data.percentage !== undefined ? { clientPercentage: data.percentage } : {}),
           },
         });
 
@@ -1716,8 +1752,11 @@ async function saveWithPrisma(
             billiardPointId: point.id,
             collectionDate: toDate(collectionDate),
             quantityOfChips: data.quantityOfChips,
+            previousReading: hasReadings ? data.previousReading : null,
+            currentReading: hasReadings ? data.currentReading : null,
+            clothChanged: data.clothChanged ?? false,
             grossAmount,
-            percentage: 0,
+            percentage: billiardPercentage,
             discountAmount: data.discountAmount ?? 0,
             roofAmount: usesStructuredRoofPayment
               ? roofInstallmentAmount
@@ -1769,7 +1808,7 @@ async function saveWithPrisma(
       const billiardTotals = calculateBilliardFinancials({
         quantityOfChips: data.quantityOfChips,
         chipValue: data.chipValue,
-        percentage: 0,
+        percentage: billiardPercentage,
         employeeCost: data.employeeCost,
         installationCost: installationTotal,
         maintenanceCost: data.maintenanceCost,
@@ -1793,7 +1832,8 @@ async function saveWithPrisma(
           data.maintenanceCost +
           data.otherCost +
           (usesStructuredRoofPayment ? 0 : (data.roofDebt ?? 0)) +
-          (data.discountAmount ?? 0),
+          (data.discountAmount ?? 0) +
+          billiardTotals.clientShare,
         clientName: record.billiardPoint.clientName ?? null,
         clientPhone: record.billiardPoint.phone ?? null,
       }).catch((e) => console.error("[module-record-service] logFieldVisit bilhar falhou:", e));
@@ -1807,8 +1847,11 @@ async function saveWithPrisma(
             `Ponto nº: ${record.billiardPoint.registrationNumber ?? "-"}`,
             `Cidade: ${record.billiardPoint.city ?? "-"}`,
             `Rota: ${record.billiardPoint.routeNumber ?? "-"}`,
+            ...(hasReadings
+              ? [`Leitura: ${data.previousReading} → ${data.currentReading}`]
+              : []),
             `Fichas: ${record.quantityOfChips}`,
-            `Acumulado: ${accumulatedChips}/1500`,
+            data.clothChanged ? "Pano trocado nesta visita" : `Acumulado: ${accumulatedChips}/1500`,
             `Manutencao: ${formatShortDate(record.collectionDate)}`,
           ],
           amount: formatCurrency(companyShare),
@@ -2788,14 +2831,18 @@ async function listModuleRecordsBase(
             `Cliente: ${record.billiardPoint.clientName ?? "-"}`,
             `Cidade: ${record.billiardPoint.city ?? "-"}`,
             `Rota: ${record.billiardPoint.routeNumber ?? "-"}`,
+            ...(record.previousReading != null && record.currentReading != null
+              ? [`Leitura: ${record.previousReading} → ${record.currentReading}`]
+              : []),
             `Fichas: ${record.quantityOfChips}`,
+            ...(record.clothChanged ? ["Pano trocado nesta visita"] : []),
             `Manutencao: ${formatShortDate(record.collectionDate)}`,
             `Funcionário: ${operatorName}`,
           ];
           const financialDetails = [
             `Bruto das fichas: ${formatCurrency(grossAmount)}`,
             ...(percentage > 0
-              ? [`Repasse antigo ao cliente: ${formatCurrency(clientShare)}`]
+              ? [`Repasse ao cliente (${percentage}%): ${formatCurrency(clientShare)}`]
               : []),
             `Custos e descontos: ${formatCurrency(operatingCosts)}`,
             ...(record.roofPaidAmount !== null

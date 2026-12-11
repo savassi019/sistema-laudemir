@@ -164,8 +164,25 @@ export async function listModuleReceipts(
             `Cliente: ${record.billiardPoint.clientName ?? "-"}`,
             `Ponto: ${record.billiardPoint.name}`,
             `Data: ${formatShortDate(record.collectionDate)}`,
+            ...(record.previousReading != null && record.currentReading != null
+              ? [
+                  `Leitura anterior: ${record.previousReading}`,
+                  `Leitura atual: ${record.currentReading}`,
+                ]
+              : []),
             `Fichas: ${record.quantityOfChips}`,
-            `*Total das fichas: ${formatCurrency(Number(record.grossAmount))}*`,
+            ...(record.clothChanged ? ["Pano trocado nesta visita"] : []),
+            ...(Number(record.percentage ?? 0) > 0
+              ? [
+                  `Total: ${formatCurrency(Number(record.grossAmount))}`,
+                  `*Cliente (${Number(record.percentage)}%): ${formatCurrency(
+                    Number(record.grossAmount) * (Number(record.percentage) / 100),
+                  )}*`,
+                  `*Infinity (${100 - Number(record.percentage)}%): ${formatCurrency(
+                    Number(record.grossAmount) * (1 - Number(record.percentage) / 100),
+                  )}*`,
+                ]
+              : [`*Total das fichas: ${formatCurrency(Number(record.grossAmount))}*`]),
             ...(!isLegacyRoofEntry &&
             (Number(record.roofAmount ?? 0) > 0 || roofPaidAmount > 0)
               ? [

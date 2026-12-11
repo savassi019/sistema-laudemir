@@ -31,13 +31,19 @@ export function BilliardPointHistoryList({
                 <WalletCards className="size-3.5 text-[#d1a04f]" />
                 {formatShortDate(item.date)}
               </p>
-              <p className="text-xs text-[#9a958b]">{item.quantityOfChips} fichas</p>
+              <p className="text-xs text-[#9a958b]">
+                {item.previousReading != null && item.currentReading != null
+                  ? `Leitura ${item.previousReading} → ${item.currentReading} · `
+                  : ""}
+                {item.quantityOfChips} fichas
+                {item.clothChanged ? " · pano trocado" : ""}
+              </p>
             </div>
             {!hideFinancials ? (
               <div className="mt-1.5 grid grid-cols-2 gap-1 text-xs text-[#9a958b] sm:grid-cols-4">
                 <span>Bruto: {formatCurrency(item.grossAmount)}</span>
                 {item.percentage > 0 ? (
-                  <span>Divisão antiga: {item.percentage}% para o cliente</span>
+                  <span>Divisão: {item.percentage}% para o cliente</span>
                 ) : null}
                 <span>Desconto: {formatCurrency(item.discountAmount)}</span>
                 {item.roofPaidAmount === null ? (

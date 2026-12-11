@@ -164,3 +164,27 @@ export function calculateSlotMachineSplit(input: {
     houseAmount,
   };
 }
+
+/**
+ * Diferenca entre duas leituras do relogio da mesa de bilhar.
+ * As leituras sao texto para preservar zeros a esquerda (04736). Quando a
+ * leitura atual e menor que a anterior, o relogio virou: conta ate o fim
+ * da capacidade (10^digitos) e continua do zero.
+ */
+export function calculateCounterReadingDifference(previous: string, current: string):
+  | { ok: true; chips: number; rolledOver: boolean }
+  | { ok: false; error: string } {
+  const prev = previous.trim();
+  const curr = current.trim();
+  if (!/^\d{1,9}$/.test(prev) || !/^\d{1,9}$/.test(curr)) {
+    return { ok: false, error: "A leitura deve ter apenas números (até 9 dígitos)." };
+  }
+  const prevValue = Number(prev);
+  const currValue = Number(curr);
+  if (currValue >= prevValue) {
+    return { ok: true, chips: currValue - prevValue, rolledOver: false };
+  }
+  const digits = Math.max(prev.length, curr.length);
+  const capacity = 10 ** digits;
+  return { ok: true, chips: capacity - prevValue + currValue, rolledOver: true };
+}

@@ -6,6 +6,7 @@ import {
   calculateBilliardRoofBalance,
   calculateBxFinancials,
   calculateCarretaFinancials,
+  calculateCounterReadingDifference,
   calculatePlushFinancials,
   calculateRentalFinancials,
   calculateSlotMachineSplit,
@@ -132,4 +133,40 @@ test("H usa somente a variação do negativo e mantém a dívida do cliente sepa
     calculateSlotCustomerDebt({ clientShareBeforeDebt: -120, previousCustomerDebt: 50 }),
     { generatedDebtAmount: 120, customerDebtDiscounted: 0, finalCustomerDebt: 170 },
   );
+});
+
+test("bilhar calcula fichas pela leitura do relogio preservando zeros", () => {
+  assert.deepEqual(calculateCounterReadingDifference("04736", "04930"), {
+    ok: true,
+    chips: 194,
+    rolledOver: false,
+  });
+  assert.deepEqual(calculateCounterReadingDifference("04736", "04736"), {
+    ok: true,
+    chips: 0,
+    rolledOver: false,
+  });
+});
+
+test("bilhar conta a virada do relogio", () => {
+  assert.deepEqual(calculateCounterReadingDifference("99950", "00040"), {
+    ok: true,
+    chips: 90,
+    rolledOver: true,
+  });
+});
+
+test("bilhar recusa leitura com letras", () => {
+  assert.equal(calculateCounterReadingDifference("04a36", "05000").ok, false);
+});
+
+test("bilhar divide o total das fichas com o cliente pelo percentual", () => {
+  const result = calculateBilliardFinancials({
+    quantityOfChips: 194,
+    chipValue: 2,
+    percentage: 30,
+  });
+  assert.equal(result.grossAmount, 388);
+  assert.equal(Math.round(result.clientShare * 100) / 100, 116.4);
+  assert.equal(Math.round(result.finalValue * 100) / 100, 271.6);
 });

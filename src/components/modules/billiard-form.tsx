@@ -23,7 +23,10 @@ import { fetchAddressByCep } from "@/lib/cep";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatShortDate } from "@/lib/format";
 import { useIdempotentSubmission } from "@/hooks/use-idempotent-submission";
-import { calculateBilliardRoofBalance } from "@/lib/module-calculations";
+import {
+  calculateBilliardRoofBalance,
+  calculateCounterReadingDifference,
+} from "@/lib/module-calculations";
 import { postJsonWithOfflineQueue } from "@/lib/offline-submission-queue";
 import { buildMapsLink } from "@/lib/maps";
 import { maskCep, maskCnpj, maskCpf, maskPhone, withMask } from "@/lib/masks";
@@ -76,7 +79,12 @@ const schema = z
     collectionDate: z.string().min(1, "Informe a data do fechamento."),
     fortnight: z.enum(["PRIMEIRA", "SEGUNDA"]),
     quantityOfChips: z.coerce.number().min(0, "Informe as fichas."),
+    // Leituras do relogio como texto: preserva zeros a esquerda (04736).
+    previousReading: z.string().trim().regex(/^\d{1,9}$/, "Informe a leitura anterior (só números)."),
+    currentReading: z.string().trim().regex(/^\d{1,9}$/, "Informe a leitura atual (só números)."),
     accumulatedChips: z.coerce.number().min(0),
+    clothChanged: z.boolean(),
+    percentage: z.coerce.number().min(0, "Mínimo 0%.").max(100, "Máximo 100%."),
     discountAmount: z.coerce.number().min(0),
     discountReason: z.string().optional(),
     roofChargeType: z.enum(["FIXED", "NEGOTIATED"]),
@@ -156,6 +164,11 @@ type ReceiptState = {
   roofBalanceAfter: number;
   roofPaymentMethod: string;
   quantityOfChips: number;
+  previousReading: string;
+  currentReading: string;
+  clientShare: number;
+  percentage: number;
+  clothChanged: boolean;
   accumulatedChips: number;
   collectionDate: string;
   routeNumber: number;
@@ -315,7 +328,11 @@ export function BilliardForm({
       collectionDate: getTodayInputValue(),
       fortnight: "PRIMEIRA",
       quantityOfChips: 0,
+      previousReading: "",
+      currentReading: "",
       accumulatedChips: 0,
+      clothChanged: false,
+      percentage: 50,
       discountAmount: 0,
       discountReason: "",
       roofChargeType: "FIXED",
@@ -337,7 +354,15 @@ export function BilliardForm({
   });
 
   const watched = useWatch({ control: form.control });
-  const quantityOfChips = Number(watched.quantityOfChips ?? 0);
+  const previousReading = String(watched.previousReading ?? "");
+  const currentReading = String(watched.currentReading ?? "");
+  const readingResult =
+    previousReading.trim() !== "" && currentReading.trim() !== ""
+      ? calculateCounterReadingDifference(previousReading, currentReading)
+      : null;
+  const quantityOfChips = readingResult?.ok ? readingResult.chips : 0;
+  const clothChanged = Boolean(watched.clothChanged);
+  const percentage = Number(watched.percentage ?? 0);
   const accumulatedChips = Number(watched.accumulatedChips ?? 0);
   const chipValue = Number(watched.chipValue ?? 0);
   const discountAmount = Number(watched.discountAmount ?? 0);
@@ -381,6 +406,7 @@ export function BilliardForm({
 
   const totals = useMemo(() => {
     const grossAmount = quantityOfChips * chipValue;
+    const clientShare = grossAmount * (percentage / 100);
     const totalCosts =
       employeeCost +
       installationCost +
@@ -388,11 +414,12 @@ export function BilliardForm({
       otherCost +
       structureCost +
       discountAmount;
-    const finalValue = grossAmount + roofPaidAmount - totalCosts;
-    const clothTotal = accumulatedChips + quantityOfChips;
+    const finalValue = grossAmount - clientShare + roofPaidAmount - totalCosts;
+    const clothTotal = clothChanged ? 0 : accumulatedChips + quantityOfChips;
 
     return {
       grossAmount,
+      clientShare,
       totalCosts,
       finalValue,
       clothTotal,
@@ -402,7 +429,9 @@ export function BilliardForm({
   }, [
     accumulatedChips,
     chipValue,
+    clothChanged,
     discountAmount,
+    percentage,
     employeeCost,
     installationCost,
     maintenanceCost,
@@ -516,6 +545,11 @@ export function BilliardForm({
     form.setValue("roofPaidAmount", 0);
     form.setValue("roofPaymentMethod", "ABERTO");
     form.setValue("accumulatedChips", point.accumulatedChips);
+    form.setValue("previousReading", point.lastCounterReading ?? "");
+    form.setValue("currentReading", "");
+    form.setValue("clothChanged", false);
+    // Padrao do negocio: meio a meio com o dono do ponto.
+    form.setValue("percentage", point.clientPercentage ?? 50);
     setLoadedPoint(point);
     setShowPointHistory(false);
     setShowSummaryHistory(false);
@@ -563,6 +597,8 @@ export function BilliardForm({
 
     const payload = {
       ...values,
+      // O servidor recalcula pela leitura; enviado so para compatibilidade.
+      quantityOfChips,
       pointCode: values.pointCode?.trim() || buildPointCode(values.routeNumber, values.pointName),
       photoNames,
       photoFileIds: [],
@@ -639,6 +675,8 @@ export function BilliardForm({
         routeNumber: values.routeNumber,
         partialRoute: values.partialRoute ?? null,
         accumulatedChips: totals.clothTotal,
+        lastCounterReading: values.currentReading,
+        clientPercentage: values.percentage,
         clothChangeAlertAt: loadedPoint?.clothChangeAlertAt ?? CLOTH_LIMIT,
         roofOpenDebt: roofBalance.balanceAfter,
         roofFixedInstallment:
@@ -680,7 +718,12 @@ export function BilliardForm({
       roofPaidAmount: roofBalance.paidAmount,
       roofBalanceAfter: roofBalance.balanceAfter,
       roofPaymentMethod: values.roofPaymentMethod,
-      quantityOfChips: Number(values.quantityOfChips),
+      quantityOfChips,
+      previousReading: values.previousReading,
+      currentReading: values.currentReading,
+      clientShare: totals.clientShare,
+      percentage: values.percentage,
+      clothChanged: values.clothChanged,
       accumulatedChips: totals.clothTotal,
       collectionDate: values.collectionDate,
       routeNumber: Number(values.routeNumber),
@@ -928,13 +971,79 @@ export function BilliardForm({
                         <option value="SEGUNDA">2ª quinzena</option>
                       </select>
                     </Field>
-                    <Field label="Fichas coletadas" error={form.formState.errors.quantityOfChips?.message}>
+                    <Field
+                      label="Leitura anterior do relógio"
+                      error={form.formState.errors.previousReading?.message}
+                    >
                       <input
                         className={fieldClass}
+                        type="text"
                         inputMode="numeric"
+                        pattern="[0-9]*"
+                        autoComplete="off"
+                        placeholder="Ex.: 04736"
+                        {...form.register("previousReading", {
+                          onChange: (e) => {
+                            e.target.value = String(e.target.value).replace(/\D/g, "").slice(0, 9);
+                          },
+                        })}
+                      />
+                    </Field>
+                    <Field
+                      label="Leitura atual do relógio"
+                      error={form.formState.errors.currentReading?.message}
+                    >
+                      <input
+                        className={fieldClass}
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        autoComplete="off"
+                        placeholder="Número que está no relógio agora"
+                        {...form.register("currentReading", {
+                          onChange: (e) => {
+                            e.target.value = String(e.target.value).replace(/\D/g, "").slice(0, 9);
+                          },
+                        })}
+                      />
+                      {readingResult && !readingResult.ok ? (
+                        <p className="mt-1 text-xs text-[#f87171]">{readingResult.error}</p>
+                      ) : readingResult?.ok && readingResult.rolledOver ? (
+                        <p className="mt-1 text-xs text-[#e5c07b]">
+                          O relógio virou (passou do máximo e voltou do zero). Confira a leitura.
+                        </p>
+                      ) : null}
+                    </Field>
+                    <Field label="Fichas já jogadas neste pano">
+                      <input
+                        className={fieldClass}
                         type="number"
+                        inputMode="numeric"
                         min="0"
-                        {...form.register("quantityOfChips")}
+                        disabled={clothChanged}
+                        {...form.register("accumulatedChips")}
+                      />
+                    </Field>
+                    <label className="flex min-h-11 items-center gap-3 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 text-sm text-white sm:self-end">
+                      <input
+                        type="checkbox"
+                        className="h-5 w-5 accent-[#d4b26a]"
+                        {...form.register("clothChanged")}
+                      />
+                      Troquei o pano nesta visita
+                    </label>
+                    <Field
+                      label="Percentual do cliente (%)"
+                      error={form.formState.errors.percentage?.message}
+                    >
+                      <input
+                        className={fieldClass}
+                        type="number"
+                        inputMode="decimal"
+                        step="0.01"
+                        min="0"
+                        max="100"
+                        {...form.register("percentage")}
                       />
                     </Field>
                     <div className="rounded-xl border border-[#d1a04f]/20 bg-[#d1a04f]/7 px-4 py-3">
@@ -947,6 +1056,12 @@ export function BilliardForm({
                       <p className="mt-1 text-[11px] text-[#777167]">
                         {quantityOfChips} fichas × {formatCurrency(chipValue)}
                       </p>
+                      {!hideFinancials && percentage > 0 ? (
+                        <p className="mt-1 text-[11px] text-[#a69b87]">
+                          Cliente ({percentage}%): {formatCurrency(totals.clientShare)} · Infinity:{" "}
+                          {formatCurrency(totals.grossAmount - totals.clientShare)}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
 
@@ -1369,8 +1484,15 @@ export function BilliardForm({
                         `Cliente: ${receipt.clientName}`,
                         `Ponto: ${receipt.pointName}`,
                         `Data: ${formatShortDate(receipt.collectionDate)}`,
+                        `Leitura anterior: ${receipt.previousReading}`,
+                        `Leitura atual: ${receipt.currentReading}`,
                         `Fichas: ${receipt.quantityOfChips}`,
-                        `*Total das fichas: ${formatCurrency(receipt.grossAmount)}*`,
+                        ...(receipt.clothChanged ? ["Pano trocado nesta visita"] : []),
+                        `Total: ${formatCurrency(receipt.grossAmount)}`,
+                        `*Cliente (${receipt.percentage}%): ${formatCurrency(receipt.clientShare)}*`,
+                        `*Infinity (${100 - receipt.percentage}%): ${formatCurrency(
+                          receipt.grossAmount - receipt.clientShare,
+                        )}*`,
                         ...(receipt.roofInstallmentAmount > 0 || receipt.roofPaidAmount > 0
                           ? [
                               `Telhado: ${rotuloDeStatus(receipt.roofChargeType, ROOF_CHARGE_TYPE_LABEL)}`,

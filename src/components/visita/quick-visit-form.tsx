@@ -17,6 +17,7 @@ import { listBilliardPointsAction } from "@/server/actions/billiard-route-action
 import type { BilliardPointItem } from "@/server/services/billiard-route-service";
 import { WhatsAppReceiptButton } from "@/components/modules/whatsapp-receipt-button";
 import { formatCurrency, formatMachineCounter } from "@/lib/format";
+import { calculateCounterReadingDifference } from "@/lib/module-calculations";
 import { fieldClass, hintClass, labelClass, selectClass, textareaClass } from "@/components/modules/styles";
 import type { ClientListItem } from "@/types/app";
 
@@ -62,8 +63,14 @@ type VisitReceipt = {
   notes?: string;
   assignedToName?: string;
   billiard?: {
+    previousReading: string | null;
+    currentReading: string | null;
+    rolledOver: boolean;
     quantityOfChips: number;
     chipValue: number;
+    percentage: number;
+    clientShare: number;
+    clothChanged: boolean;
     discountAmount: number;
     grossAmount: number;
   };
@@ -144,7 +151,13 @@ export function QuickVisitForm({
 
   // Bilhar
   const [accumulatedChips, setAccumulatedChips] = useState(0);
-  const [quantityOfChips, setQuantityOfChips] = useState(0);
+  // Leitura do relogio da mesa: as fichas da visita saem da diferenca.
+  // Texto: preserva zeros a esquerda (04736) e permite o relogio virar.
+  const [previousReading, setPreviousReading] = useState("");
+  const [currentReading, setCurrentReading] = useState("");
+  const [clothChanged, setClothChanged] = useState(false);
+  const [billiardSaveError, setBilliardSaveError] = useState<string | null>(null);
+  const [billiardPercentage, setBilliardPercentage] = useState(50);
   const [chipValue, setChipValue] = useState(1);
   const [discountAmount, setDiscountAmount] = useState(0);
   const [discountReason, setDiscountReason] = useState("");
@@ -168,7 +181,20 @@ export function QuickVisitForm({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setAccumulatedChips(selectedBilliardPoint.accumulatedChips);
     setChipValue(selectedBilliardPoint.chipValue);
+    setPreviousReading(selectedBilliardPoint.lastCounterReading ?? "");
+    setCurrentReading("");
+    setClothChanged(false);
+    // Padrao do negocio: meio a meio com o dono do ponto.
+    setBilliardPercentage(selectedBilliardPoint.clientPercentage ?? 50);
   }, [selectedBilliardPoint]);
+
+  const readingResult =
+    previousReading.trim() !== "" && currentReading.trim() !== ""
+      ? calculateCounterReadingDifference(previousReading, currentReading)
+      : null;
+  const readingError = readingResult && !readingResult.ok ? readingResult.error : null;
+  const readingRolledOver = Boolean(readingResult?.ok && readingResult.rolledOver);
+  const quantityOfChips = readingResult?.ok ? readingResult.chips : 0;
 
   // Pelúcia
   const [plushGrossAmount, setPlushGrossAmount] = useState(0);
@@ -203,9 +229,10 @@ export function QuickVisitForm({
 
   const billiardTotals = useMemo(() => {
     const grossAmount = quantityOfChips * chipValue;
-    const resultAmount = grossAmount - discountAmount;
-    return { grossAmount, resultAmount };
-  }, [quantityOfChips, chipValue, discountAmount]);
+    const clientShare = grossAmount * (billiardPercentage / 100);
+    const resultAmount = grossAmount - clientShare - discountAmount;
+    return { grossAmount, clientShare, resultAmount };
+  }, [quantityOfChips, chipValue, billiardPercentage, discountAmount]);
 
   const plushTotals = useMemo(() => {
     const clientAmount = plushGrossAmount * (plushCommissionPercentage / 100);
@@ -311,6 +338,17 @@ export function QuickVisitForm({
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submittingRef.current) return;
+    if (isBilliardModule) {
+      if (!selectedBilliardPoint) {
+        setBilliardSaveError("Selecione o ponto da mesa antes de salvar.");
+        return;
+      }
+      if (!readingResult?.ok) {
+        setBilliardSaveError(readingError ?? "Preencha a leitura anterior e a leitura atual.");
+        return;
+      }
+      setBilliardSaveError(null);
+    }
     submittingRef.current = true;
 
     const fd = new FormData(event.currentTarget);
@@ -324,7 +362,7 @@ export function QuickVisitForm({
 
     if (isBilliardModule) {
       incomeAmount = billiardTotals.grossAmount;
-      expenseAmount = discountAmount;
+      expenseAmount = billiardTotals.clientShare + discountAmount;
     } else if (isPlushModule) {
       incomeAmount = plushTotals.companyAmount;
       expenseAmount = plushDiscountAmount + plushOwnerExpenseAmount;
@@ -356,8 +394,14 @@ export function QuickVisitForm({
       assignedToName: assignedToName || undefined,
       billiard: isBilliardModule
         ? {
+            previousReading: previousReading.trim() || null,
+            currentReading: currentReading.trim() || null,
+            rolledOver: readingRolledOver,
             quantityOfChips,
             chipValue,
+            percentage: billiardPercentage,
+            clientShare: billiardTotals.clientShare,
+            clothChanged,
             discountAmount,
             grossAmount: billiardTotals.grossAmount,
           }
@@ -429,7 +473,7 @@ export function QuickVisitForm({
           }
 
           const point = selectedBilliardPoint;
-          await fetch("/api/modules/bilhar-pebolim/records", {
+          const billiardResponse = await fetch("/api/modules/bilhar-pebolim/records", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -451,8 +495,11 @@ export function QuickVisitForm({
               collectionDate: receiptData.occurredAt.slice(0, 10) || new Date().toISOString().slice(0, 10),
               fortnight: "PRIMEIRA",
               quantityOfChips,
+              previousReading: previousReading.trim() || null,
+              currentReading: currentReading.trim() || null,
               accumulatedChips,
-              percentage: 0,
+              clothChanged,
+              percentage: billiardPercentage,
               discountAmount,
               discountReason,
               roofChargeType: "FIXED",
@@ -474,6 +521,16 @@ export function QuickVisitForm({
               photoFileIds: photoFileId ? [photoFileId] : [],
             }),
           });
+          if (!billiardResponse.ok) {
+            const body = (await billiardResponse.json().catch(() => null)) as
+              | { error?: string; message?: string }
+              | null;
+            setBilliardSaveError(
+              body?.error ?? body?.message ?? "Não foi possível salvar o fechamento. Tente de novo.",
+            );
+            submittingRef.current = false;
+            return;
+          }
         }
 
         const visitPayload = {
@@ -526,8 +583,21 @@ export function QuickVisitForm({
     if (r.billiard) {
       return [
         ...header,
+        ...(r.billiard.previousReading != null && r.billiard.currentReading != null
+          ? [
+              `Leitura anterior: ${r.billiard.previousReading}`,
+              `Leitura atual: ${r.billiard.currentReading}`,
+              ...(r.billiard.rolledOver ? ["Relógio virou nesta leitura"] : []),
+            ]
+          : []),
         `🎟️ Fichas: ${r.billiard.quantityOfChips}`,
-        `*Total das fichas: ${formatCurrency(r.billiard.grossAmount)}*`,
+        ...(r.billiard.clothChanged ? ["Pano trocado nesta visita"] : []),
+        `Valor da ficha: ${formatCurrency(r.billiard.chipValue)}`,
+        `Total: ${formatCurrency(r.billiard.grossAmount)}`,
+        `*Cliente (${r.billiard.percentage}%): ${formatCurrency(r.billiard.clientShare)}*`,
+        `*Infinity (${100 - r.billiard.percentage}%): ${formatCurrency(
+          r.billiard.grossAmount - r.billiard.clientShare,
+        )}*`,
         ...(r.billiard.discountAmount > 0
           ? [`Desconto: ${formatCurrency(r.billiard.discountAmount)}`]
           : []),
@@ -631,8 +701,11 @@ export function QuickVisitForm({
 
     if (r.billiard) {
       rows += `
+      ${r.billiard.previousReading != null && r.billiard.currentReading != null ? `<div class="row"><span class="lbl">Leitura anterior</span><span>${r.billiard.previousReading}</span></div><div class="row"><span class="lbl">Leitura atual</span><span>${r.billiard.currentReading}</span></div>` : ""}
       <div class="row"><span class="lbl">Fichas</span><span>${r.billiard.quantityOfChips}</span></div>
+      ${r.billiard.clothChanged ? `<div class="row"><span class="lbl">Pano</span><span>Trocado nesta visita</span></div>` : ""}
       <div class="row"><span class="lbl">Total das fichas</span><span>${fmt(r.billiard.grossAmount)}</span></div>
+      ${r.billiard.percentage > 0 ? `<div class="row"><span class="lbl">Parte do cliente (${r.billiard.percentage}%)</span><span>${fmt(r.billiard.clientShare)}</span></div>` : ""}
       ${r.billiard.discountAmount > 0 ? `<div class="row"><span class="lbl">Desconto</span><span>${fmt(r.billiard.discountAmount)}</span></div>` : ""}
       <div class="row res"><span class="lbl">Resultado</span><span>${fmt(r.incomeAmount - r.expenseAmount)}</span></div>`;
     } else if (r.plush) {
@@ -718,7 +791,10 @@ ${rows}
     setVisitType(initialVisitType ?? "GENERAL");
     setAssignedToName("");
     setAccumulatedChips(0);
-    setQuantityOfChips(0);
+    setPreviousReading("");
+    setCurrentReading("");
+    setClothChanged(false);
+    setBilliardPercentage(50);
     setChipValue(1);
     setDiscountAmount(0);
     setDiscountReason("");
@@ -1020,8 +1096,65 @@ ${rows}
           <p className={labelClass}>Fechamento</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
+              <label className={labelClass} htmlFor="previousReading">
+                Leitura anterior do relógio
+              </label>
+              <input
+                id="previousReading"
+                name="previousReading"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="off"
+                placeholder="Ex.: 04736"
+                value={previousReading}
+                onChange={(e) => setPreviousReading(e.target.value.replace(/\D/g, "").slice(0, 9))}
+                className={fieldClass}
+              />
+              <p className={hintClass}>
+                {selectedBilliardPoint?.lastCounterReading
+                  ? "Última leitura salva deste ponto."
+                  : "Primeira leitura deste ponto: digite o número que estava no relógio."}
+              </p>
+            </div>
+            <div className="space-y-2">
+              <label className={labelClass} htmlFor="currentReading">
+                Leitura atual do relógio
+              </label>
+              <input
+                id="currentReading"
+                name="currentReading"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="off"
+                placeholder="Número que está no relógio agora"
+                value={currentReading}
+                onChange={(e) => setCurrentReading(e.target.value.replace(/\D/g, "").slice(0, 9))}
+                className={fieldClass}
+              />
+              {readingError ? (
+                <p className="text-xs text-[#f87171]">{readingError}</p>
+              ) : readingRolledOver ? (
+                <p className="text-xs text-[#e5c07b]">
+                  O relógio virou (passou do máximo e voltou do zero). Confira a leitura.
+                </p>
+              ) : null}
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <p className={labelClass}>Fichas desta visita</p>
+              <p className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-base font-semibold text-white">
+                {quantityOfChips} fichas
+                {readingResult?.ok ? (
+                  <span className="ml-2 text-xs font-normal text-[#9a958b]">
+                    ({previousReading} → {currentReading})
+                  </span>
+                ) : null}
+              </p>
+            </div>
+            <div className="space-y-2">
               <label className={labelClass} htmlFor="accumulatedChips">
-                Fichas anteriores
+                Fichas já jogadas neste pano
               </label>
               <input
                 id="accumulatedChips"
@@ -1030,22 +1163,43 @@ ${rows}
                 inputMode="numeric"
                 min="0"
                 value={accumulatedChips}
-                onChange={(e) => setAccumulatedChips(Number(e.target.value))}
+                onChange={(e) => setAccumulatedChips(Math.max(0, Number(e.target.value) || 0))}
+                disabled={clothChanged}
                 className={fieldClass}
               />
+              <p className={hintClass}>
+                {clothChanged
+                  ? "Pano trocado: o contador volta para 0."
+                  : `Depois desta visita: ${accumulatedChips + quantityOfChips} de ${
+                      selectedBilliardPoint?.clothChangeAlertAt ?? 1500
+                    } fichas.`}
+              </p>
             </div>
+            <label className="flex min-h-11 items-center gap-3 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 text-sm text-white sm:self-start sm:mt-6">
+              <input
+                type="checkbox"
+                checked={clothChanged}
+                onChange={(e) => setClothChanged(e.target.checked)}
+                className="h-5 w-5 accent-[#d4b26a]"
+              />
+              Troquei o pano nesta visita
+            </label>
             <div className="space-y-2">
-              <label className={labelClass} htmlFor="quantityOfChips">
-                Fichas desta visita
+              <label className={labelClass} htmlFor="billiardPercentage">
+                Percentual do cliente (%)
               </label>
               <input
-                id="quantityOfChips"
-                name="quantityOfChips"
+                id="billiardPercentage"
+                name="billiardPercentage"
                 type="number"
-                inputMode="numeric"
+                inputMode="decimal"
+                step="0.01"
                 min="0"
-                value={quantityOfChips}
-                onChange={(e) => setQuantityOfChips(Number(e.target.value))}
+                max="100"
+                value={billiardPercentage}
+                onChange={(e) =>
+                  setBilliardPercentage(Math.min(100, Math.max(0, Number(e.target.value) || 0)))
+                }
                 className={fieldClass}
               />
             </div>
@@ -1103,11 +1257,15 @@ ${rows}
               <p className="font-semibold text-white">{formatCurrency(billiardTotals.grossAmount)}</p>
             </div>
             <div>
+              <p className="text-[11px] text-[#9a958b]">Cliente ({billiardPercentage}%)</p>
+              <p className="font-semibold text-white">{formatCurrency(billiardTotals.clientShare)}</p>
+            </div>
+            <div>
               <p className="text-[11px] text-[#9a958b]">Desconto</p>
               <p className="font-semibold text-white">{formatCurrency(discountAmount)}</p>
             </div>
             <div>
-              <p className="text-[11px] text-[#9a958b]">Resultado</p>
+              <p className="text-[11px] text-[#9a958b]">Infinity</p>
               <p className="font-semibold text-[#dbe6d4]">
                 {formatCurrency(billiardTotals.resultAmount)}
               </p>
@@ -1636,6 +1794,11 @@ ${rows}
         />
       </div>
 
+      {billiardSaveError ? (
+        <p role="alert" className="rounded-xl border border-[#f87171]/40 bg-[#f87171]/10 px-3 py-2 text-sm text-[#fca5a5]">
+          {billiardSaveError}
+        </p>
+      ) : null}
       <button
         type="submit"
         disabled={isPending}
